@@ -1,6 +1,7 @@
 #include <ESP8266WiFi.h>
 #include <WiFiClient.h>
 #include <ESP8266WebServer.h>
+#include <ESP8266HTTPUpdateServer.h>
 #include <LittleFS.h>
 #include <NTPClient.h>
 #include <WiFiUdp.h>
@@ -13,24 +14,25 @@ const char* PASSWORD = "rockstaRxD0123";
 // ******************************************************
 
 // --- Configurações de Segurança e Lógica ---
-const String SECRET_TOKEN = "COMIDA"; // Token em maiúsculas
-// V19.0: Variáveis locais são apenas *espelhos* do Mega
+const String SECRET_TOKEN = "COMIDA";
+const char* OTA_USER = "admin";
 int FEED_INTERVAL_HOURS = 4;
 int FEED_DURATION_MS = 900;
-int megaLastFeedHour = -1; // V19.0: -1 = indefinido
-bool megaIsInitialized = false; // V19.0: Flag de inicialização
+int megaLastFeedHour = -1;
+bool megaIsInitialized = false;
 
 // --- Constantes de Tempo ---
-const int START_HOUR = 7; // 7:00 AM
-const int END_HOUR = 20;  // 20:00 PM (horário de parada, exclusivo)
+const int START_HOUR = 7;
+const int END_HOUR = 20;
 const unsigned long ONE_SECOND_MS = 1000UL;
 const unsigned long ONE_MINUTE_MS = 60 * ONE_SECOND_MS;
 const unsigned long ONE_HOUR_S = 3600UL;
 
 // --- Variáveis de Estado ---
 int lastMinute = -1;
-String megaSerialBuffer = ""; // V18.0: Buffer para ler dados do Mega
+String megaSerialBuffer = "";
 ESP8266WebServer server(80);
+ESP8266HTTPUpdateServer httpUpdater;
 
 // NTP Client Setup (Timezone do Brasil: -3 horas)
 const long utcOffsetInSeconds = -10800;
@@ -49,34 +51,33 @@ void handleNotFound();
 void serveIndexHtml(String token, String alert, int fTime, int fQty);
 void updateTime();
 void send_feedback_and_refresh(String alert_message, String token_value, int fTime, int fQty);
-String getNextFeedTimeDisplay(int lastHour, int intervalHours); 
+String getNextFeedTimeDisplay(int lastHour, int intervalHours);
 bool isTokenValid(String token);
-void parseMegaResponse(String msg); 
+void parseMegaResponse(String msg);
 
 // ----------------------------------------------------------------------
 // FUNÇÕES DE TEMPO E COMUNICAÇÃO SERIAL (ESP -> MEGA)
 // ----------------------------------------------------------------------
 
-void updateTime(){
-    int minute = timeClient.getFormattedTime().substring(3,5).toInt();
-    if(minute != lastMinute){
+void updateTime() {
+    int minute = timeClient.getFormattedTime().substring(3, 5).toInt();
+    if (minute != lastMinute) {
         timeClient.update();
-        // Envia a hora atual para o Mega (que usa isso para a lógica automática)
         Serial.println(timeClient.getFormattedTime());
         lastMinute = minute;
     }
 }
+
 void send_time_interval(int value) {
-    // V19.0: O ESP não atualiza seu próprio estado, apenas envia o comando.
-    // O Mega confirmará a mudança com "ACK_TIME="
     String command = "TIME=" + String(value);
     Serial.println(command);
 }
+
 void send_feed_duration(int value) {
-    // V19.0: O ESP não atualiza seu próprio estado.
     String command = "FEED_QUANTITY=" + String(value);
     Serial.println(command);
 }
+
 void send_feed_now() {
     timeClient.update();
     String command = "FEED_NOW=" + timeClient.getFormattedTime();
@@ -84,17 +85,16 @@ void send_feed_now() {
 }
 
 // ----------------------------------------------------------------------
-// V19.0: FUNÇÃO DE PARSING OTIMIZADA (MEGA -> ESP)
+// FUNÇÃO DE PARSING (MEGA -> ESP)
 // ----------------------------------------------------------------------
+
 void parseMegaResponse(String msg) {
-    msg.trim(); // Limpa espaços em branco ou newlines
-    
-    // Extrai o valor (mais rápido que N substrings)
+    msg.trim();
+
     int eqPos = msg.indexOf('=');
-    if (eqPos == -1) return; // Comando mal formatado
+    if (eqPos == -1) return;
     int value = msg.substring(eqPos + 1).toInt();
 
-    // Compara o comando (mais rápido que N indexOf)
     if (msg.startsWith("LAST_HOUR=")) {
         megaLastFeedHour = value;
         megaIsInitialized = true;
@@ -118,11 +118,10 @@ void parseMegaResponse(String msg) {
 }
 
 // ----------------------------------------------------------------------
-// FUNÇÃO PRINCIPAL: SETUP (V19.0)
+// FUNÇÃO PRINCIPAL: SETUP
 // ----------------------------------------------------------------------
 
 void setup() {
-    // Serial (Comunicação com o Mega)
     Serial.begin(115200);
 
     // --- Inicialização Robusta do LittleFS ---
@@ -142,8 +141,8 @@ void setup() {
         return;
     }
 
-    // --- Conexão WiFi ROBUSTA e SILENCIOSA ---
-    WiFi.mode(WIFI_STA); 
+    // --- Conexão WiFi Robusta e Silenciosa ---
+    WiFi.mode(WIFI_STA);
     WiFi.begin(SSID_NAME, PASSWORD);
 
     int maxTries = 120;
@@ -167,15 +166,14 @@ void setup() {
     server.on("/favicon.ico", []() { server.send(204); });
     server.onNotFound(handleNotFound);
 
+    // --- Endpoint OTA (/update) protegido por usuário e senha ---
+    httpUpdater.setup(&server, "/update", OTA_USER, SECRET_TOKEN);
+
     server.begin();
-    
-    // O ESP não envia mais as configurações no setup.
-    // Ele espera o Mega enviar as configurações "INIT_"
-    // (O Mega envia no setup() dele).
 }
 
 // ----------------------------------------------------------------------
-// FUNÇÃO PRINCIPAL: LOOP (V19.0 - Ouve o Mega)
+// FUNÇÃO PRINCIPAL: LOOP
 // ----------------------------------------------------------------------
 
 void loop() {
@@ -184,16 +182,16 @@ void loop() {
     // 1. Manutenção da Conexão WiFi (Assíncrona)
     if (WiFi.status() != WL_CONNECTED) {
         static unsigned long lastReconnectAttempt = 0;
-        if (millis() - lastReconnectAttempt > 10000) { 
-            WiFi.begin(SSID_NAME, PASSWORD); 
+        if (millis() - lastReconnectAttempt > 10000) {
+            WiFi.begin(SSID_NAME, PASSWORD);
             lastReconnectAttempt = millis();
         }
     } else {
         // 2. Sincronização de Tempo (NTP -> Mega)
-        updateTime(); 
+        updateTime();
     }
 
-    // 3. V19.0: Ouvir respostas do Mega (Mega -> ESP)
+    // 3. Ouvir respostas do Mega (Mega -> ESP)
     while (Serial.available()) {
         char c = Serial.read();
         megaSerialBuffer += c;
@@ -208,65 +206,42 @@ void loop() {
 // FUNÇÕES DE SERVIDOR E ROTEAMENTO
 // ----------------------------------------------------------------------
 
-// Helper para validação de token
 bool isTokenValid(String token) {
-    token.toUpperCase(); 
+    token.toUpperCase();
     return (token == SECRET_TOKEN);
 }
 
-// FUNÇÃO CRUCIAL (V19.0 - Refatorada para usar Flag de Init)
 String getNextFeedTimeDisplay(int lastHour, int intervalHours) {
-    
-    // V19.0: Usa o booleano de inicialização
     if (!megaIsInitialized) {
         return "Sincronizando com Mega...";
     }
-    
-    // V19.0: Não precisa de timeClient.update() aqui, 
-    // pois o loop() já atualiza o tempo 1x por minuto.
+
     int currentHour = timeClient.getHours();
     int currentMinute = timeClient.getMinutes();
-    
-    // 1. Define o próximo horário de alimentação teórico
+
     int nextFeedHour = lastHour + intervalHours;
-    
-    // 2. Verifica se o próximo horário ultrapassa 24h (ex: 22 + 4 = 26)
     if (nextFeedHour >= 24) {
-        nextFeedHour -= 24; // Ajusta para o dia seguinte (ex: 2h da manhã)
+        nextFeedHour -= 24;
     }
 
-    // 3. Verifica a Janela de Bloqueio Noturno (START_HOUR às END_HOUR)
-    
-    // Se o próximo feed (teórico) cair na janela noturna...
     if (nextFeedHour >= END_HOUR || nextFeedHour < START_HOUR) {
-        // O feed é reagendado para o START_HOUR (7:00 AM)
         nextFeedHour = START_HOUR;
-        
-        // Se a hora atual já passou das 7:00 (ex: 10:00), 
-        // e o próximo feed era 7:00 (mas já passou), 
-        // precisamos ajustar o 'lastHour' para o 'currentHour'
-        // Mas a lógica do Mega deve tratar isso. Vamos manter o cálculo.
     }
-    
-    // 4. Calcula o tempo restante até o nextFeedHour
-    
-    long h_restantes = 0;
-    long m_restantes = 0;
 
-    if (currentHour <= nextFeedHour) {
-        // Caso simples: Próximo feed hoje
-        h_restantes = nextFeedHour - currentHour;
-        m_restantes = 60 - currentMinute; 
-        if (m_restantes > 0 && h_restantes > 0 && currentMinute > 0) h_restantes--; // Ajuste da hora se o minuto não for 0
-    } else {
-        // Caso complexo: Próximo feed amanhã
-        h_restantes = (24 - currentHour) + nextFeedHour;
-        m_restantes = 60 - currentMinute;
-        if (m_restantes > 0 && h_restantes > 0 && currentMinute > 0) h_restantes--; // Ajuste da hora se o minuto não for 0
+    int currentTotalMinutes = currentHour * 60 + currentMinute;
+    int nextTotalMinutes = nextFeedHour * 60;
+    int diffMinutes = nextTotalMinutes - currentTotalMinutes;
+
+    if (diffMinutes < 0) {
+        if (currentHour == nextFeedHour) {
+            diffMinutes = 0;
+        } else {
+            diffMinutes += 24 * 60;
+        }
     }
-    
-    // Ajuste final de minutos
-    if (m_restantes == 60) m_restantes = 0;
+
+    int h_restantes = diffMinutes / 60;
+    int m_restantes = diffMinutes % 60;
 
     String result = "";
     if (h_restantes > 0) result += String(h_restantes) + "h ";
@@ -274,11 +249,9 @@ String getNextFeedTimeDisplay(int lastHour, int intervalHours) {
     return "Em " + result;
 }
 
-
-// Função de Feedback (Meta-Refresh)
 void send_feedback_and_refresh(String alert_message, String token_value, int fTime, int fQty) {
     String html = "<!DOCTYPE html><html><head>";
-    html += "<meta http-equiv=\"refresh\" content=\"5; url=/\">"; // 5 segundos
+    html += "<meta http-equiv=\"refresh\" content=\"5; url=/\">";
     html += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
     html += "<title>Processando...</title>";
     html += "<style>";
@@ -299,60 +272,53 @@ void send_feedback_and_refresh(String alert_message, String token_value, int fTi
     server.send(200, "text/html", html);
 }
 
-
-// OTIMIZAÇÃO V8.0: Esta função agora lê linha por linha (Stream)
 void serveIndexHtml(String token, String alert, int fTime, int fQty) {
     File file = LittleFS.open("/index.html", "r");
     if (!file) {
-        server.send(500, "text/plain", "ERRO: index.html nao encontrado. (Alimentador Mimi WiFi)");
+        server.send(500, "text/plain", "ERRO: index.html nao encontrado.");
         return;
     }
 
-    // --- Envio Otimizado (Stream) ---
-    server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-    server.sendHeader("Pragma", "no-cache");
-    server.sendHeader("Expires", "-1");
-    server.sendHeader("Cache-Control", "public, max-age=60");
-    server.sendHeader("Connection", "keep-alive");
-    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-    server.send(200, "text/html", ""); // Envia cabeçalhos
-
-    // V19.0: Usa os dados espelhados do Mega para o countdown
     String nextTimeDisplay = getNextFeedTimeDisplay(megaLastFeedHour, FEED_INTERVAL_HOURS);
+    String fTimeStr = String(fTime);
+    String fQtyStr = String(fQty);
+
+    server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "text/html", "");
 
     String line;
+    line.reserve(256);
+
     while (file.available()) {
         line = file.readStringUntil('\n');
+        line += "\n";
 
-        // Substituições em tempo real
-        line.replace("[LAST_TOKEN_VALUE]", ""); 
-        line.replace("[FEED_TIME]", String(fTime));
-        line.replace("[FEED_QUANTITY]", String(fQty));
+        line.replace("[LAST_TOKEN_VALUE]", "");
+        line.replace("[FEED_TIME]", fTimeStr);
+        line.replace("[FEED_QUANTITY]", fQtyStr);
         line.replace("[NEXT_FEED_TIME]", nextTimeDisplay);
-        line.replace("", ""); 
 
-        server.sendContent(line + "\n"); 
-        yield(); 
+        if (line.length() > 0) {
+            server.sendContent(line);
+        }
+        yield();
     }
 
     file.close();
-    server.sendContent(""); 
+    server.sendContent("");
 }
 
-// ROTA: / (Página Inicial)
 void handleRoot() {
-    // V19.0: Usa as variáveis espelhadas do Mega
     serveIndexHtml("", "", FEED_INTERVAL_HOURS, FEED_DURATION_MS);
 }
 
-// ROTA: /feed/now 
 void handleFeedNow() {
     String token = server.arg("token");
     String alert = "";
 
     if (isTokenValid(token)) {
         send_feed_now();
-        // V19.0: O ESP espera o Mega enviar "LAST_HOUR=..." de volta.
         alert = "SUCESSO: Alimento dispensado manualmente! Comando enviado: FEED_NOW";
     } else {
         alert = "ERRO: Token invalido ou nao fornecido.";
@@ -361,7 +327,6 @@ void handleFeedNow() {
     send_feedback_and_refresh(alert, token, FEED_INTERVAL_HOURS, FEED_DURATION_MS);
 }
 
-// ROTA: /feedTime 
 void handleFeedTime() {
     String pathValue = server.arg("value");
     String token = server.arg("token");
@@ -380,7 +345,6 @@ void handleFeedTime() {
     send_feedback_and_refresh(alert, token, FEED_INTERVAL_HOURS, FEED_DURATION_MS);
 }
 
-// ROTA: /feedQuantity
 void handleFeedQuantity() {
     String pathValue = server.arg("value");
     String token = server.arg("token");
@@ -399,7 +363,6 @@ void handleFeedQuantity() {
     send_feedback_and_refresh(alert, token, FEED_INTERVAL_HOURS, FEED_DURATION_MS);
 }
 
-// ROTA: Não Encontrada
 void handleNotFound() {
     server.send(404, "text/plain", "404: Nao Encontrado.");
 }
