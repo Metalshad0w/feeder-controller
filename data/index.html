@@ -1,181 +1,660 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Type" content="text/html;charset=utf-8">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#14313f">
     <title>Alimentador Mimi WiFi</title>
-    
+
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐱</text></svg>">
-    
+
     <style>
-        /* ... (Todo o seu CSS permanece o mesmo) ... */
-        body{font-family:'Arial', sans-serif;margin:0;padding:0;background-color:#f8f9fa;color:#495057;}
-        h1{color:#007bff;text-align:center;padding:20px 0 10px;}
-        .container{max-width:600px;margin:0 auto;padding:20px;}
-        .card{background:#ffffff;border-radius:12px;box-shadow:0 4px 8px rgba(0,0,0,0.1);padding:20px;margin-bottom:20px;}
-        .main-card {
-            background:#ffffff;
-            border-radius:12px;
-            box-shadow:0 4px 8px rgba(0,0,0,0.1);
-            margin-bottom:20px;
-            padding:0; 
+        /* Tokens: porcelana fria + esmalte azul-petróleo; o âmbar da ração é a única cor quente */
+        :root{
+            color-scheme:light dark;
+            --base:#e6eef1; --veil:rgb(232 240 243 / .74);
+            --glass:rgb(255 255 255 / .6); --edge:rgb(255 255 255 / .8); --line:rgb(20 49 63 / .18);
+            --field:rgb(255 255 255 / .62);
+            --ink:#14313f; --ink-2:#4a6472;
+            --accent:#177a9b;
+            --kibble:#e5a33d; --kibble-dot:#b9741c;
+            --bowl-line:#14313f; --bowl-glass:rgb(255 255 255 / .38);
+            --shadow:rgb(20 49 63 / .24);
+            --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%2314313f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+            --t-ok:#1f7a4d; --t-warn:#8a6100; --t-err:#a32428; --t-info:#14313f;
         }
-        .carrossel{height:280px;overflow:hidden;position:relative;border-radius:12px 12px 0 0;}
-        .slide{width:100%;height:100%;background-size:cover;background-repeat:no-repeat;position:absolute;transition:opacity 1s ease-in-out;opacity:0;}
-        .slide.active{opacity:1;}
-        .token-section {
-            padding: 15px 20px;
-            text-align: center;
-        }
-        .token-section input[type="text"] {
-            width: 80%;
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 6px;
-            text-align: center;
-            margin-top: 5px;
-        }
-        .alert-success, .alert-warning{padding:12px;border-radius:6px;margin-bottom:15px;font-weight:bold;}
-        .alert-success{background-color:#d4edda;color:#155724;border:1px solid #c3e6cb;}
-        .alert-warning{background-color:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
-        .action-group{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding:10px 0;border-bottom:1px solid #eee;}
-        .action-group:last-child{border-bottom:none;}
-        .button{background:#007bff;border:none;color:white;padding:10px 18px;font-size:15px;border-radius:6px;cursor:pointer;transition:background-color 0.3s;}
-        .button:hover{background-color:#0056b3;}
-        input[type="text"]{width:60px;padding:10px;border:1px solid #ccc;border-radius:6px;text-align:center;margin-right:10px;}
-        p{margin:0;}
-        .info-horario{font-size:14px;color:#6c757d;margin-top:5px; padding-top: 10px; border-top: 1px solid #eee; text-align: center;}
-        .label-token {font-size: 14px; margin-bottom: 5px; color: #6c757d;}
-        .center-button-wrapper { text-align: center; padding: 10px 0; }
-        .full-width-input { width: 100%; margin-bottom: 10px; }
-        .input-button-group { display: flex; align-items: center; }
-    </style>
-
-    <script>
-        // CORREÇÃO V8.2: Salva o token no cache do navegador (localStorage)
-        function getTokenValue() {
-            const token = document.getElementById('tokenDisplay').value;
-            // Salva o token no cache do navegador para a próxima visita
-            localStorage.setItem("mimiFeederToken", token);
-            return token; 
-        }
-
-        function feedNow() {
-            const token = getTokenValue(); // Salva e obtém o token
-            window.location.href = '/feed/now?token=' + token;
-        }
-        
-        function submitQtyForm() {
-            var value = document.getElementById('qtyInput').value;
-            var token = getTokenValue(); // Salva e obtém o token
-            window.location.href = '/feedQuantity?value=' + value + '&token=' + token;
-            return false; 
-        }
-        
-        function submitTimeForm() {
-            var value = document.getElementById('timeInput').value;
-            var token = getTokenValue(); // Salva e obtém o token
-            window.location.href = '/feedTime?value=' + value + '&token=' + token;
-            return false;
-        }
-        
-        var slideIndex = 0;
-        function showSlides() {
-          var i;
-          var slides = document.getElementsByClassName("slide");
-          for (i = 0; i < slides.length; i++) {
-            slides[i].style.opacity = "0";
-            slides[i].classList.remove("active");
-          }
-          slideIndex++;
-          if (slideIndex > slides.length) {slideIndex = 1}
-          
-          slides[slideIndex-1].style.opacity = "1";
-          slides[slideIndex-1].classList.add("active");
-          
-          setTimeout(showSlides, 4000); 
-        }
-        
-        // --- INÍCIO DAS MUDANÇAS V8.3 ---
-
-        // Função para preencher o token (chamada assim que o campo estiver pronto)
-        function loadTokenFromLocalStorage() {
-            const savedToken = localStorage.getItem("mimiFeederToken");
-            if (savedToken) {
-                document.getElementById('tokenDisplay').value = savedToken;
+        @media (prefers-color-scheme:dark){
+            :root{
+                --base:#0b161d; --veil:rgb(8 18 24 / .72);
+                --glass:rgb(22 38 49 / .58); --edge:rgb(255 255 255 / .15); --line:rgb(255 255 255 / .18);
+                --field:rgb(255 255 255 / .07);
+                --ink:#e8f0f4; --ink-2:#a3bac6;
+                --bowl-line:#e8f0f4; --bowl-glass:rgb(255 255 255 / .08);
+                --shadow:rgb(0 0 0 / .55);
+                --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23e8f0f4' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+                --t-info:#2b4656;
             }
         }
 
-        // O carrossel (showSlides) ainda precisa do window.onload para garantir que as imagens carreguem antes de começar a transição.
-        // O preenchimento do token será executado assim que o DOM estiver pronto (sem esperar imagens).
+        *{box-sizing:border-box}
+        h1,h2,h3,p{margin:0}
+        body{
+            margin:0;min-height:100vh;min-height:100dvh;background:var(--base);color:var(--ink);
+            font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+            font-size:16px;line-height:1.4;
+        }
 
-        document.addEventListener('DOMContentLoaded', loadTokenFromLocalStorage);
-        
-        window.onload = function() {
-            showSlides(); 
-        };
-        
-        // --- FIM DAS MUDANÇAS V8.3 ---
+        /* Fundo: a foto do Mimi bem desfocada, para o vidro ter algo real para refratar */
+        .ambient{
+            position:fixed;inset:-12%;z-index:-2;background:center/cover no-repeat;
+            filter:blur(38px) saturate(1.5);opacity:0;transition:opacity 1.4s ease;
+        }
+        .ambient.on{opacity:1;}
+        body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--veil);}
 
-    </script>
+        /* Bento: áreas nomeadas; no celular 2 colunas, no desktop 4 */
+        .bento{
+            max-width:880px;margin:0 auto;display:grid;gap:12px;
+            padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            grid-template-areas:
+                "hero hero"
+                "next next"
+                "feed feed"
+                "cfg cfg"
+                "key key";
+        }
+        @media (min-width:720px){
+            .bento{
+                grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding-top:28px;
+                grid-template-areas:
+                    "hero hero next next"
+                    "hero hero feed feed"
+                    "hero hero key  key"
+                    "cfg  cfg  cfg  cfg";
+            }
+        }
+        .hero{grid-area:hero}.next{grid-area:next}.feed{grid-area:feed}
+        .cfg{grid-area:cfg}.key{grid-area:key}
+
+        /* Vidro */
+        .tile{
+            position:relative;container-type:inline-size;padding:18px;border-radius:22px;
+            background:var(--glass);border:1px solid var(--edge);
+            box-shadow:inset 0 1px 0 rgb(255 255 255 / .35),0 14px 30px -16px var(--shadow);
+            -webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);
+        }
+        .tile:has(:is(input,select):focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
+        .label{font-size:.85rem;font-weight:600;color:var(--ink-2);}
+        .cfg-item>.label{display:block;}
+        .num{font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap;}
+
+        /* Hero */
+        .hero{padding:0;border-radius:32px;overflow:hidden;min-height:280px;display:flex;align-items:flex-end;isolation:isolate;}
+        @media (min-width:720px){.hero{min-height:340px}}
+        .carrossel{position:absolute;inset:0;z-index:-1;background:#2a3d49;transition:filter .6s ease;}
+        .slide{position:absolute;inset:0;background-size:cover;background-repeat:no-repeat;opacity:0;transition:opacity 1s ease-in-out;}
+        .slide.active{opacity:1;}
+        .bento:has(.pill.err) .carrossel{filter:grayscale(.9) brightness(.75);}   /* sem conexão: a foto "apaga" */
+        .hero-text{width:100%;padding:56px 18px 18px;color:#fff;background:linear-gradient(to top,rgb(6 16 22 / .78),rgb(6 16 22 / 0));}
+        h1{font-size:clamp(1.55rem,7.2cqi,2.2rem);font-weight:800;letter-spacing:-.025em;line-height:1.1;text-shadow:0 1px 14px rgb(0 0 0 / .45);margin-bottom:10px;}
+        .pill{
+            display:inline-flex;align-items:center;gap:8px;padding:6px 13px 6px 11px;border-radius:999px;font-size:.85rem;font-weight:650;
+            background:rgb(255 255 255 / .18);border:1px solid rgb(255 255 255 / .34);color:#fff;
+            -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+        }
+        .pill::before{content:"";width:9px;height:9px;border-radius:50%;background:#cbd5e1;box-shadow:0 0 0 3px rgb(255 255 255 / .18);}
+        .pill.ok::before{background:#4ade80;}
+        .pill.warn::before{background:#fbbf24;}
+        .pill.err::before{background:#ff6b6b;}
+
+        /* Próxima refeição: a tigela */
+        .next{border-radius:30px;display:grid;grid-template-columns:minmax(104px,42%) 1fr;gap:16px;align-items:center;}
+        .bowl{width:100%;height:auto;display:block;overflow:visible;}
+        .bowl-body{fill:var(--bowl-glass);stroke:var(--bowl-line);stroke-width:3;stroke-linejoin:round;}
+        .bowl-rim,.bowl-foot{stroke:var(--bowl-line);stroke-width:4;stroke-linecap:round;fill:none;}
+        .kibble{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);transition:transform 1.4s cubic-bezier(.22,.8,.24,1);}
+        .bowl.unknown .kibble{opacity:0;}
+        .bowl.unknown .bowl-body{stroke-dasharray:6 5;}
+        .drop{fill:var(--kibble);stroke:var(--kibble-dot);stroke-width:1.5;opacity:0;}
+        .bowl.feeding .drop{animation:fall .75s cubic-bezier(.5,0,.9,.6) both;}
+        .bowl.feeding .drop:nth-of-type(2){animation-delay:.18s}
+        .bowl.feeding .drop:nth-of-type(3){animation-delay:.34s}
+        @keyframes fall{0%{transform:translateY(-12px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(54px);opacity:0}}
+        .next .num{font-size:clamp(1.9rem,12cqi,2.9rem);margin-top:2px;}
+        .sub{font-size:.95rem;color:var(--ink-2);margin-top:6px;}
+
+        .sub.small{font-size:.85rem;margin-top:10px;}
+
+        /* Alimentar agora: único bloco sólido da página */
+        .feed{display:flex;padding:0;border-radius:999px;background:var(--accent);border-color:rgb(255 255 255 / .28);transition:background-color .25s ease,transform .15s ease;-webkit-backdrop-filter:none;backdrop-filter:none;}
+        .feed:active{transform:scale(.985);}
+        .feed-btn{display:block;flex:1;width:100%;min-height:88px;padding:0 24px;border:0;border-radius:inherit;background:transparent;color:#fff;font:inherit;font-size:1.3rem;font-weight:800;letter-spacing:-.01em;cursor:pointer;}
+        .feed-btn:disabled{cursor:progress;opacity:.7;}
+
+        /* Ajustes */
+        /* Configurações: <details> nativo (teclado e leitor de tela funcionam sem JS); fechado mostra só os valores atuais */
+        .cfg{align-self:start;}
+        .cfg>summary{list-style:none;cursor:pointer;display:grid;gap:10px;border-radius:12px;}
+        .cfg>summary::-webkit-details-marker{display:none;}
+        .cfg>summary:focus-visible{outline:3px solid var(--accent);outline-offset:6px;}
+        .cfg-top{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+        .cfg-title{font-size:1.1rem;font-weight:750;letter-spacing:-.01em;}
+        .cfg-chev{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:var(--field);flex:none;}
+        .cfg-chev svg{width:12px;height:8px;transition:transform .25s ease;}
+        .cfg[open] .cfg-chev svg{transform:rotate(180deg);}
+        .cfg-vals{display:flex;flex-wrap:wrap;gap:4px 20px;}
+        .chip{display:flex;align-items:baseline;gap:7px;font-size:.85rem;font-weight:600;color:var(--ink-2);}
+        .chip b{font-size:1.05rem;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;}
+        .cfg-body{display:grid;gap:0;margin-top:14px;animation:open .25s ease;}
+        @keyframes open{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+        .cfg-item{container-type:inline-size;padding:16px 0;border-top:1px solid var(--line);}
+        .cfg-item:last-child{padding-bottom:2px;}
+        @container (min-width:640px){
+            .cfg-body{grid-template-columns:repeat(3,minmax(0,1fr));gap:0 22px;}
+            .cfg-item{border-top:0;padding:6px 0 2px;}
+        }
+        .stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;margin-top:10px;}
+        .stepper .set{grid-column:1/-1;}
+        @container (min-width:300px){
+            .stepper{grid-template-columns:44px minmax(0,1fr) 44px auto;}
+            .stepper .set{grid-column:auto;}
+        }
+        input[type=number],input[type=password],input[type=text],select{
+            width:100%;min-width:0;min-height:44px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);
+            background:var(--field);color:var(--ink);font:inherit;font-size:16px;text-align:center;
+        }
+        select{-webkit-appearance:none;appearance:none;padding-right:34px;text-align:left;text-align-last:left;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer;background-image:var(--chev);background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;}
+        input[type=number]{-moz-appearance:textfield;font-variant-numeric:tabular-nums;font-weight:650;}
+        input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
+        input::placeholder{color:var(--ink-2);opacity:.8;}
+        .icon{width:44px;height:44px;padding:0;border-radius:14px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:1.4rem;line-height:1;cursor:pointer;display:grid;place-items:center;}
+        .icon:active{transform:scale(.94);}
+        .set{min-height:44px;padding:0 20px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-size:.95rem;font-weight:700;cursor:pointer;}
+        .set:disabled{opacity:.55;cursor:progress;}
+        button:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+        .feed-btn:focus-visible{outline-color:#fff;outline-offset:-6px;}
+
+        .hrs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;margin-top:10px;align-items:end;}
+        .hrs-grid label{display:grid;gap:6px;font-size:.85rem;font-weight:600;color:var(--ink-2);}
+        .hrs-grid .set{grid-column:1/-1;}
+        @container (min-width:300px){
+            .hrs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;}
+            .hrs-grid .set{grid-column:auto;}
+        }
+
+        .key{border-radius:22px;}
+        .key-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;margin-top:8px;}
+        .key-row input{text-align:left;padding-left:14px;}
+
+        .diag{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;font-size:.78rem;color:var(--ink-2);padding:4px 0 0;}
+
+        #toast{
+            position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));width:max-content;max-width:min(92vw,520px);padding:12px 18px;border-radius:16px;
+            transform:translate(-50%,-24px);opacity:0;pointer-events:none;z-index:10;text-align:center;font-weight:650;color:#fff;
+            background:var(--t-info);box-shadow:0 12px 30px -8px rgb(0 0 0 / .45);transition:opacity .25s ease,transform .25s ease;
+        }
+        #toast.show{opacity:1;transform:translate(-50%,0);}
+        #toast.ok{background:var(--t-ok);} #toast.warn{background:var(--t-warn);} #toast.err{background:var(--t-err);}
+
+        @media (prefers-reduced-motion:reduce){
+            .slide,.kibble,.ambient,#toast,.feed,.carrossel,.cfg-chev svg{transition:none;}
+            .cfg-body{animation:none;}
+            .bowl.feeding .drop{animation:none;}
+        }
+    </style>
 </head>
 <body>
-<div class="container">
-    <h1>Alimentador Mimi WiFi</h1>
-    
-    <div class="main-card">
-        <div class="carrossel">
-            <div class="slide active" style="background-image: url('https://i.imgur.com/p4H6LQ0.jpg'); background-position: center;"></div>
-            <div class="slide" style="background-image: url('https://i.imgur.com/d4HXD8e.jpg'); background-position: center top 20%;"></div>
-            <div class="slide" style="background-image: url('https://preview.redd.it/28cm0nvgwi681.jpg?width=640&crop=smart&auto=webp&s=daa957209edf778a8037e7a331712166dab71b24'); background-position: center top 5%;"></div>
-        </div>
+<div class="ambient" id="ambient" aria-hidden="true"></div>
 
-        <div class="token-section">
-            <p class="label-token">🔑 Chave de Segurança (Token):</p>
-            <input type="text" id="tokenDisplay" value="[LAST_TOKEN_VALUE]" placeholder="Digite a Chave Aqui"/> 
+<main class="bento">
+    <section class="tile hero" aria-label="Mimi">
+        <div class="carrossel" id="carrossel" aria-hidden="true">
+            <div class="slide active"></div>
+            <div class="slide"></div>
+            <div class="slide"></div>
         </div>
-    </div>
+        <div class="hero-text">
+            <h1>Alimentador Mimi WiFi</h1>
+            <p id="pill" class="pill wait" role="status">Conectando…</p>
+        </div>
+    </section>
 
-    <div class="card">
-        <h2>📊 Status Atual</h2>
-        <div class="action-group">
-            <p>Intervalo entre Refeições:</p>
-            <p><strong>[FEED_TIME] horas</strong></p>
+    <section class="tile next" aria-labelledby="lNext">
+        <svg class="bowl unknown" id="bowl" viewBox="0 0 140 112" role="img" aria-label="Tigela: quanto falta para a próxima refeição">
+            <defs>
+                <clipPath id="bowlIn"><path d="M16 46C28 14 112 14 124 46C124 82 98 100 70 100C42 100 16 82 16 46Z"/></clipPath>
+                <pattern id="kib" width="14" height="12" patternUnits="userSpaceOnUse">
+                    <circle cx="4" cy="4" r="3.1" fill="#b9741c"/><circle cx="11" cy="8.6" r="2.8" fill="#b9741c"/><circle cx="3" cy="10.5" r="1.9" fill="#b9741c"/>
+                </pattern>
+            </defs>
+            <g clip-path="url(#bowlIn)">
+                <g class="kibble" id="kibble">
+                    <rect x="0" y="18" width="140" height="84" fill="#e5a33d"/>
+                    <rect x="0" y="18" width="140" height="84" fill="url(#kib)" opacity=".55"/>
+                </g>
+            </g>
+            <path class="bowl-body" d="M10 46H130C130 86 102 104 70 104C38 104 10 86 10 46Z"/>
+            <path class="bowl-rim" d="M10 46H130"/>
+            <path class="bowl-foot" d="M48 108H92"/>
+            <circle class="drop" cx="58" cy="2" r="4.5"/><circle class="drop" cx="72" cy="-6" r="4.5"/><circle class="drop" cx="85" cy="4" r="4.5"/>
+        </svg>
+        <div>
+            <h2 class="label" id="lNext">Próxima refeição</h2>
+            <p class="num" id="vNext">—</p>
+            <p class="sub" id="vNextAt"></p>
+            <p class="sub small">Última refeição <span id="vLast">—</span></p>
         </div>
-        <div class="action-group">
-            <p>Duração da Alimentação:</p>
-            <p><strong>[FEED_QUANTITY] ms</strong></p>
-        </div>
-        <div class="action-group">
-            <p>Próxima Refeição:</p>
-            <p><strong>[NEXT_FEED_TIME]</strong></p>
-        </div>
-        <div class="action-group"> 
-            <p>Horário de funcionamento:</p>
-            <p><strong>07:00 até as 20:00</strong></p>
-        </div>
-    </div>
+    </section>
 
-    <div class="card">
-        <h2>⚙️ Comandos Rápidos</h2>
-        <div class="center-button-wrapper">
-            <button class="button" onclick="feedNow()">Alimentar Agora</button>
+    <section class="tile feed">
+        <button type="button" class="feed-btn" id="feedBtn">Alimentar agora</button>
+    </section>
+
+    <details class="tile cfg" id="cfg">
+        <summary>
+            <span class="cfg-top">
+                <span class="cfg-title">Configurações</span>
+                <span class="cfg-chev" aria-hidden="true"><svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1.5 5 5 5-5"/></svg></span>
+            </span>
+            <span class="cfg-vals">
+                <span class="chip">Duração <b id="vQuantity">—</b></span>
+                <span class="chip">Intervalo <b id="vInterval">—</b></span>
+                <span class="chip">Horário <b id="vWindow">—</b></span>
+            </span>
+        </summary>
+
+        <div class="cfg-body">
+            <div class="cfg-item">
+                <label class="label" for="iQuantity">Duração da alimentação</label>
+                <div class="stepper">
+                    <button type="button" class="icon" data-target="iQuantity" data-step="-100" aria-label="Diminuir 100 ms">−</button>
+                    <input type="number" id="iQuantity" min="100" max="5000" step="100" inputmode="numeric" placeholder="100–5000 ms">
+                    <button type="button" class="icon" data-target="iQuantity" data-step="100" aria-label="Aumentar 100 ms">+</button>
+                    <button type="button" class="set" data-set="quantity">Definir</button>
+                </div>
+            </div>
+
+            <div class="cfg-item">
+                <label class="label" for="iInterval">Intervalo entre refeições</label>
+                <div class="stepper">
+                    <button type="button" class="icon" data-target="iInterval" data-step="-1" aria-label="Diminuir 1 hora">−</button>
+                    <input type="number" id="iInterval" min="1" max="24" step="1" inputmode="numeric" placeholder="1–24 h">
+                    <button type="button" class="icon" data-target="iInterval" data-step="1" aria-label="Aumentar 1 hora">+</button>
+                    <button type="button" class="set" data-set="interval">Definir</button>
+                </div>
+            </div>
+
+            <div class="cfg-item">
+                <h3 class="label">Horário de funcionamento</h3>
+                <div class="hrs-grid">
+                    <label for="iStart">Começa às<select id="iStart"></select></label>
+                    <label for="iEnd">Termina às<select id="iEnd"></select></label>
+                    <button type="button" class="set" data-set="window">Definir</button>
+                </div>
+            </div>
         </div>
-        <div class="action-group">
-            <p>Definir Duração (ms)</p>
-            <form onsubmit="return submitQtyForm();" style="display: flex; align-items: center; justify-content: flex-end;">
-                <input type="text" id="qtyInput" name="value" placeholder="100-5000" />
-                <button class="button" type="submit">Definir</button>
-            </form>
+    </details>
+
+    <section class="tile key">
+        <label class="label" for="token">Chave de segurança</label>
+        <div class="key-row">
+            <input type="password" id="token" placeholder="Digite a chave" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="button" class="icon" id="tokenToggle" aria-label="Mostrar ou ocultar a chave">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
         </div>
-        <div class="action-group">
-            <p>Definir Intervalo (H)</p>
-            <form onsubmit="return submitTimeForm();" style="display: flex; align-items: center; justify-content: flex-end;">
-                <input type="text" id="timeInput" name="value" placeholder="1-24" />
-                <button class="button" type="submit">Definir</button>
-            </form>
-        </div>
-    </div>
-</div>
+    </section>
+
+    <footer class="diag" id="diag"><span id="dWifi"></span><span id="dMem"></span><span id="dUp"></span></footer>
+    <noscript><p class="diag">Ative o JavaScript para usar o painel.</p></noscript>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    var TOKEN_KEY = 'mimiFeederToken';
+    var POLL_MS = 15000;
+    var TOAST_MS = 5000;     // todo aviso some depois de 5 s (os de "em andamento" ficam até o resultado)
+    var FOTOS = [
+        ['https://i.imgur.com/p4H6LQ0.jpg', 'center'],
+        ['https://i.imgur.com/d4HXD8e.jpg', 'center top 20%'],
+        ['https://preview.redd.it/28cm0nvgwi681.jpg?width=640&crop=smart&auto=webp&s=daa957209edf778a8037e7a331712166dab71b24', 'center top 5%']
+    ];
+
+    var st = null;            // último /status recebido (+ _t = quando chegou)
+    var inflight = false;
+    var pollTimer = null;
+    var toastTimer = null;
+
+    function store(k, v) {
+        try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+    }
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+
+    function span(s) {
+        s = Math.max(0, Math.round(s));
+        var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+        return (d ? d + 'd ' : '') + (h ? h + 'h ' : '') + m + 'min';
+    }
+
+    function toast(msg, type, ms) {
+        var t = $('toast');
+        t.textContent = msg;
+        t.className = 'show ' + (type || 'info');
+        clearTimeout(toastTimer);
+        if (ms !== 0) toastTimer = setTimeout(function () { t.className = ''; }, ms || TOAST_MS);
+    }
+
+    function setPill(kind, text) {
+        var p = $('pill');
+        p.className = 'pill ' + kind;
+        p.textContent = text;
+    }
+
+    /* ---------- tigela: o nível é a fração do tempo de espera que ainda falta ---------- */
+
+    function setBowl(f) {
+        var bowl = $('bowl');
+        if (f === null) { bowl.classList.add('unknown'); $('kibble').style.transform = 'scaleY(0)'; return; }
+        bowl.classList.remove('unknown');
+        f = Math.min(1, Math.max(0, f));
+        $('kibble').style.transform = 'scaleY(' + f.toFixed(3) + ')';
+        bowl.setAttribute('aria-label', 'Tigela: ' + Math.round(f * 100) + '% do tempo até a próxima refeição ainda falta');
+    }
+
+    /* ---------- status ---------- */
+
+    function renderTimes() {
+        if (!st) return;
+        var dt = (Date.now() - st._t) / 1000;
+        var n = st.next_s - dt;
+        var l = st.last_s + dt;
+
+        if (st.next_s < 0) {
+            $('vNext').textContent = 'Calculando…';
+            $('vNextAt').textContent = '';
+        } else if (n < 60) {
+            $('vNext').textContent = 'Agora';
+            $('vNextAt').textContent = 'Em instantes';
+        } else {
+            $('vNext').textContent = span(n);
+            $('vNextAt').textContent = (st.next_at <= st.time ? 'amanhã às ' : 'às ') + st.next_at;
+        }
+        $('vLast').textContent = st.last_s < 0 ? '—' : l < 60 ? 'agora há pouco' : 'há ' + span(l);
+
+        if (st.next_s < 0 || st.last_s < 0) setBowl(null);
+        else setBowl(n <= 0 ? 0 : n / (n + l));
+    }
+
+    function render(s) {
+        s._t = Date.now();
+        st = s;
+        $('vInterval').textContent = s.interval + ' h';
+        $('vQuantity').textContent = s.quantity + ' ms';
+        $('vWindow').textContent = p2(s.start) + ':00–' + p2(s.end) + ':00';
+        renderTimes();
+
+        [['iStart', s.start], ['iEnd', s.end]].forEach(function (x) {
+            var el = $(x[0]);
+            if (!el.dataset.dirty && document.activeElement !== el) el.value = x[1];
+        });
+
+        [['iInterval', s.interval], ['iQuantity', s.quantity]].forEach(function (x) {
+            var el = $(x[0]);
+            if (!el.dataset.dirty && document.activeElement !== el) el.value = x[1];
+        });
+
+        if (!s.mega) setPill('err', 'Alimentador sem resposta');
+        else if (!s.clock_ok) setPill('warn', 'Sincronizando o relógio…');
+        else setPill('ok', 'Online às ' + s.time);
+
+        $('dWifi').textContent = 'Wi-Fi ' + s.rssi + ' dBm';
+        $('dMem').textContent = 'Memória livre ' + Math.round(s.heap / 1024) + ' KB';
+        $('dUp').textContent = 'Ligado há ' + span(s.up);
+    }
+
+    function timedFetch(url, opts, ms) {
+        var ctl = new AbortController();
+        var t = setTimeout(function () { ctl.abort(); }, ms);
+        opts = opts || {};
+        opts.signal = ctl.signal;
+        return fetch(url, opts).finally(function () { clearTimeout(t); });
+    }
+
+    async function refresh() {
+        if (inflight) return st;
+        inflight = true;
+        try {
+            var r = await timedFetch('/status', { cache: 'no-store' }, 6000);
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            var s = await r.json();
+            render(s);
+            return s;
+        } catch (e) {
+            setPill('err', 'Sem conexão com o alimentador');
+            return null;
+        } finally {
+            inflight = false;
+        }
+    }
+
+    // Consulta só com a aba visível, para várias abas abertas não sobrecarregarem o ESP8266
+    function schedule() {
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(async function () {
+            if (!document.hidden) await refresh();
+            schedule();
+        }, POLL_MS);
+    }
+
+    /* ---------- comandos (POST) ---------- */
+
+    async function call(path, params) {
+        var token = $('token').value.trim();
+        if (!token) {
+            toast('Digite a chave de segurança (token).', 'err');
+            $('token').focus();
+            return null;
+        }
+        var body = new URLSearchParams({ token: token });
+        Object.keys(params || {}).forEach(function (k) { body.set(k, params[k]); });
+        var res;
+        try {
+            var r = await timedFetch(path, { method: 'POST', body: body }, 8000);
+            var j = {};
+            try { j = await r.json(); } catch (e) { /* resposta sem JSON */ }
+            res = { ok: r.ok && j.ok !== false, msg: j.msg || (r.ok ? 'OK' : 'Erro ' + r.status) };
+        } catch (e) {
+            res = { ok: false, msg: 'Sem conexão com o alimentador.' };
+        }
+        if (res.ok) store(TOKEN_KEY, token);   // só guarda um token que o alimentador aceitou
+        return res;
+    }
+
+    var feedBtn = $('feedBtn');
+    var feeding = false;
+
+    // Um toque alimenta. O botão fica travado até o Mega confirmar (ou 14 s) para um toque duplo não alimentar 2 vezes.
+    feedBtn.addEventListener('click', async function () {
+        if (feeding) return;
+        feeding = true;
+        feedBtn.disabled = true;
+        feedBtn.textContent = 'Alimentando…';
+        var bowl = $('bowl');
+        try {
+            var before = st ? st.feeds : null;
+            toast('Enviando…', 'info', 0);
+            var r = await call('/api/feed');
+            if (!r) return;                              // sem token: call() já avisou
+            if (!r.ok) { toast(r.msg, 'err'); return; }
+            bowl.classList.add('feeding');               // a ração cai na tigela enquanto o motor gira
+            if (before === null) { toast('Comando enviado.', 'ok'); return; }
+            toast('Alimentando…', 'info', 0);
+            for (var i = 0; i < 14; i++) {              // o Mega confirma pelo contador de alimentações
+                await sleep(1000);
+                var s = await refresh();
+                if (s && s.feeds !== before) { toast('Alimentado! ✓', 'ok'); return; }
+            }
+            toast('Comando enviado, mas o alimentador não confirmou.', 'warn');
+        } finally {
+            setTimeout(function () { bowl.classList.remove('feeding'); }, 1200);
+            feeding = false;
+            feedBtn.disabled = false;
+            feedBtn.textContent = 'Alimentar agora';
+        }
+    });
+
+    var CFG = {
+        interval: { path: '/api/interval', min: 1, max: 24, label: 'Intervalo', unit: 'h', input: 'iInterval' },
+        quantity: { path: '/api/quantity', min: 100, max: 5000, label: 'Duração', unit: 'ms', input: 'iQuantity' }
+    };
+
+    async function setValue(kind, btn) {
+        var c = CFG[kind], inp = $(c.input), v = parseInt(inp.value, 10);
+        if (!(v >= c.min && v <= c.max)) {
+            toast(c.label + ' deve ficar entre ' + c.min + ' e ' + c.max + ' ' + c.unit + '.', 'err');
+            inp.focus();
+            return;
+        }
+        btn.disabled = true;
+        try {
+            var r = await call(c.path, { value: v });
+            if (!r) return;
+            if (!r.ok) { toast(r.msg, 'err'); return; }
+            await sleep(700);
+            var s = await refresh();
+            if (s && s[kind] === v) {
+                inp.dataset.dirty = '';
+                toast(c.label + ' definido: ' + v + ' ' + c.unit + ' ✓', 'ok');
+            } else {
+                toast('Enviado. Aguardando confirmação do alimentador…', 'warn');
+            }
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    // Horário de funcionamento: o Mega só alimenta de "início" (inclusive) até "fim" (exclusivo); fim 24:00 = até 23:59
+    async function setWindow(btn) {
+        var a = parseInt($('iStart').value, 10), b = parseInt($('iEnd').value, 10);
+        if (!(a >= 0 && a <= 23 && b >= 1 && b <= 24)) { toast('Escolha o início e o fim.', 'err'); return; }
+        if (a >= b) { toast('O início precisa ser antes do fim.', 'err'); $('iStart').focus(); return; }
+        btn.disabled = true;
+        try {
+            var r = await call('/api/window', { start: a, end: b });
+            if (!r) return;
+            if (!r.ok) { toast(r.msg, 'err'); return; }
+            await sleep(700);
+            var s = await refresh();
+            if (s && s.start === a && s.end === b) {
+                $('iStart').dataset.dirty = ''; $('iEnd').dataset.dirty = '';
+                toast('Horário definido: ' + p2(a) + ':00–' + p2(b) + ':00 ✓', 'ok');
+            } else {
+                toast('Enviado. Aguardando confirmação do alimentador…', 'warn');
+            }
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function fillHours(id, from, to) {
+        var el = $(id);
+        for (var h = from; h <= to; h++) {
+            var o = document.createElement('option');
+            o.value = h;
+            o.textContent = p2(h) + ':00';
+            el.appendChild(o);
+        }
+        el.addEventListener('change', function () { el.dataset.dirty = '1'; });
+    }
+    fillHours('iStart', 0, 23);
+    fillHours('iEnd', 1, 24);
+    $('iStart').value = 7;
+    $('iEnd').value = 21;
+
+    function step(id, delta) {
+        var el = $(id);
+        var min = +el.min, max = +el.max;
+        var v = parseInt(el.value, 10);
+        if (isNaN(v)) v = st ? st[id === 'iInterval' ? 'interval' : 'quantity'] : min;
+        el.value = Math.min(max, Math.max(min, v + delta));
+        el.dataset.dirty = '1';
+    }
+
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.step) step(b.dataset.target, +b.dataset.step);
+        else if (b.dataset.set === 'window') setWindow(b);
+        else if (b.dataset.set) setValue(b.dataset.set, b);
+    });
+
+    ['iInterval', 'iQuantity'].forEach(function (id) {
+        var el = $(id);
+        el.addEventListener('input', function () { el.dataset.dirty = '1'; });
+        el.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') document.querySelector('[data-set="' + (id === 'iInterval' ? 'interval' : 'quantity') + '"]').click();
+        });
+    });
+
+    $('tokenToggle').addEventListener('click', function () {
+        var t = $('token');
+        t.type = t.type === 'password' ? 'text' : 'password';
+    });
+
+    /* ---------- fotos: a 1ª aparece logo (e vira o fundo desfocado); as outras só depois ---------- */
+
+    var slides = document.querySelectorAll('.slide');
+    var idx = 0;
+
+    function setSlide(i) {
+        slides[i].style.backgroundImage = 'url("' + FOTOS[i][0] + '")';
+        slides[i].style.backgroundPosition = FOTOS[i][1];
+    }
+
+    function startCarousel() {
+        for (var i = 1; i < slides.length; i++) setSlide(i);
+        if (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+        setInterval(function () {
+            if (document.hidden) return;
+            slides[idx].classList.remove('active');
+            idx = (idx + 1) % slides.length;
+            slides[idx].classList.add('active');
+        }, 4000);
+    }
+
+    function startAmbient() {
+        var im = new Image();
+        im.onload = function () {
+            var a = $('ambient');
+            a.style.backgroundImage = 'url("' + FOTOS[0][0] + '")';
+            a.classList.add('on');
+        };
+        im.src = FOTOS[0][0];
+    }
+
+    /* ---------- início ---------- */
+
+    var saved = store(TOKEN_KEY);
+    if (saved) $('token').value = saved;
+
+    setSlide(0);
+    startAmbient();
+    window.addEventListener('load', startCarousel);
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { refresh(); schedule(); }
+    });
+    setInterval(function () { if (!document.hidden) renderTimes(); }, 5000);
+
+    refresh();
+    schedule();
+})();
+</script>
 </body>
 </html>
