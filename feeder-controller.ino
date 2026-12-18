@@ -38,7 +38,7 @@ const unsigned long MANUAL_FEED_EXTRA_LOCK_MS = 3000UL;
 
 // --- Espelho do estado do Mega (atualizado por STATUS=...) ---
 int FEED_INTERVAL_HOURS = 4;
-int FEED_DURATION_MS = 500;
+int FEED_DURATION_MS = 1000;
 int windowStart = 7;                    // horário de funcionamento (quem manda é o Mega): [windowStart, windowEnd)
 int windowEnd = 21;                     // 21 = até 20:59; 24 = até 23:59
 unsigned long megaLastFeed = 0;         // epoch local da última alimentação (0 = desconhecida)
